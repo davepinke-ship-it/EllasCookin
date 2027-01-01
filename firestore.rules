@@ -1,0 +1,109 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: recipes
+// Document ID: {recipeId} (matches data.id)
+// Fields:
+//   - id: string (required, 1..100 chars, matches recipeId) - Unique recipe identifier
+//   - title: string (required, 0..500 chars) - Recipe title (may be empty on initial creation)
+//   - is_open: bool (required) - Whether the recipe card is expanded in the UI
+//   - body_html: string (optional, 0..200000 chars) - Sanitized HTML recipe body
+//   - source_url: string (optional, 0..2000 chars) - Optional source website URL
+//   - photo_data: string (optional, 0..800000 chars) - Optional base64/data URL photo
+//   - created_at: number | timestamp (optional) - Creation timestamp
+//   - updated_at: number | timestamp (optional) - Last edit timestamp
+//   - last_interacted_at: number | timestamp (optional) - Last interaction timestamp
+//
+// Note: This is a no-login shared family recipe book link; anyone with the
+// link can read, create, update, and delete recipes in /recipes/{recipeId}.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Validate required fields exist
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate an optional string field (if present, must be string within length bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    // Validate an optional timestamp-like field (number or timestamp)
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) ||
+             data[field] is number ||
+             data[field] is timestamp;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Validate a recipe document on both create and update
+    function isValidRecipe(data, recipeId) {
+      return hasRequiredFields(data, ['id', 'title', 'is_open']) &&
+             hasOnlyAllowedFields(data, [
+               'id',
+               'title',
+               'body_html',
+               'source_url',
+               'photo_data',
+               'is_open',
+               'created_at',
+               'updated_at',
+               'last_interacted_at'
+             ]) &&
+             data.id is string &&
+             data.id.size() > 0 &&
+             data.id.size() <= 100 &&
+             data.id == recipeId &&
+             data.title is string &&
+             data.title.size() <= 500 &&
+             data.is_open is bool &&
+             isValidOptionalString(data, 'body_html', 0, 200000) &&
+             isValidOptionalString(data, 'source_url', 0, 2000) &&
+             isValidOptionalString(data, 'photo_data', 0, 800000) &&
+             isValidOptionalTimestamp(data, 'created_at') &&
+             isValidOptionalTimestamp(data, 'updated_at') &&
+             isValidOptionalTimestamp(data, 'last_interacted_at');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Shared family recipe book (no-login link access)
+    match /recipes/{recipeId} {
+      allow read: if true;
+      allow create: if isValidRecipe(request.resource.data, recipeId);
+      allow update: if isValidRecipe(request.resource.data, recipeId);
+      allow delete: if true;
+    }
+
+    // Default deny all other reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
