@@ -304,17 +304,19 @@ function createOpenCardElement(recipe, isMultiOpen) {
   card.innerHTML = `
     <div class="rounded-t-2xl bg-gradient-to-r from-amber-50/50 via-white to-blue-50/40">
       ${vyshyvankaTrimSVG('mt-2')}
-      <div class="px-5 pt-3 pb-3 border-b border-wheat/50 flex items-start justify-between gap-3">
-        <div class="flex items-center gap-2 min-w-0 flex-1">
+      <div class="px-4 sm:px-5 pt-3 pb-3 border-b border-wheat/50 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0 w-full sm:flex-1">
           ${cardCornerFloralSVG()}
           <h3
             contenteditable="true"
             data-role="title"
             data-placeholder="Recipe Title..."
-            class="recipe-title font-display text-2xl font-bold text-charcoal flex-1 min-w-0 px-1.5 py-0.5 rounded-lg hover:bg-amber-50/40 focus:bg-white"
+            class="recipe-title font-display text-2xl font-bold text-charcoal flex-1 min-w-0 px-1.5 py-0.5 rounded-lg hover:bg-amber-50/40 focus:bg-white break-words"
           >${escapeHtml(recipe.title || '')}</h3>
         </div>
-        ${buildHeaderActionsHtml(recipe, true)}
+        <div class="self-end sm:self-auto shrink-0">
+          ${buildHeaderActionsHtml(recipe, true)}
+        </div>
       </div>
     </div>
 
